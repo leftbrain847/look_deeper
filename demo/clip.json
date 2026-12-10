@@ -1,9 +1,14 @@
 {
-  "seconds": 6,
+  "seconds": 7,
+  "hash": "engine",
   "selector": "#app",
   "steps": [
-    { "wait": 800 },
+    { "wait": 2500 },
     { "start": true },
-    { "wait": 300 }
+    { "wait": 300 },
+    { "tap": "input[type=range]" },
+    { "wait": 2200 },
+    { "tap": ".pill" },
+    { "wait": 3500 }
   ]
 }
