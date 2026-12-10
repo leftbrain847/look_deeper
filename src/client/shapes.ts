@@ -1,18 +1,20 @@
 /** Geometry builders for each part shape. Kept separate so they can move into 3D_engine as-is. */
 import * as THREE from 'three';
 import { BRAIN_MESH, MESH_QUANT } from '../subjects/brain_mesh';
-import type { Shape } from '../subjects/types';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import type { Motion, Part, Prim, Shape, Subject, Vec3 } from '../subjects/types';
+import { finish } from './materials';
 
 const b64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
 /** Every geometry carries a `shade` attribute: 0 on a ridge, 1 deep in a groove. */
-export function buildGeometry(shape: Shape, center: [number, number, number]): THREE.BufferGeometry {
+export function buildGeometry(shape: Exclude<Shape, { kind: 'assembly' }>, center: Vec3): THREE.BufferGeometry {
   const g = buildRaw(shape, center);
   if (!g.getAttribute('matter')) g.setAttribute('matter', new THREE.BufferAttribute(new Float32Array(g.attributes.position!.count), 1));
   return g;
 }
 
-function buildRaw(shape: Shape, center: [number, number, number]): THREE.BufferGeometry {
+function buildRaw(shape: Exclude<Shape, { kind: 'assembly' }>, center: Vec3): THREE.BufferGeometry {
   if (shape.kind === 'mesh') {
     const m = BRAIN_MESH[shape.key]!;
     const q = new Int16Array(b64(m.pos).buffer);
@@ -69,9 +71,10 @@ function buildRaw(shape: Shape, center: [number, number, number]): THREE.BufferG
 /** Tissue material: base colour lightly tinted per part, darkened inside grooves via the `shade` attribute. */
 export function tissueMaterial(base: string, partColor: string, tint: number, darken: number, whiteMatter = '#f3ece2'): THREE.MeshPhysicalMaterial {
   const mat = new THREE.MeshPhysicalMaterial({
+    userData: { baseOpacity: 1 },
     color: new THREE.Color(base).lerp(new THREE.Color(partColor), tint),
-    roughness: 0.48, clearcoat: 0.35, clearcoatRoughness: 0.5, sheen: 0.6, sheenColor: new THREE.Color('#ffd9d2'),
-    transparent: true, opacity: 0.92, side: THREE.DoubleSide,
+    roughness: 0.48, clearcoat: 0.35, clearcoatRoughness: 0.5, sheen: 0.35, sheenColor: new THREE.Color('#ffd9d2'),
+    transparent: true, opacity: 0.92, side: THREE.DoubleSide, envMapIntensity: 0.04,
   });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uDarken = { value: darken };
@@ -82,4 +85,72 @@ export function tissueMaterial(base: string, partColor: string, tint: number, da
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= 1.0 - uDarken * smoothstep(0.25, 0.95, vShade);\ndiffuseColor.rgb = mix(diffuseColor.rgb, uWhite, smoothstep(0.02, 0.98, vMatter));');
   };
   return mat;
+}
+
+/** A moving piece inside a built part, with its rest pose, for Run mode. */
+export interface Mover { obj: THREE.Object3D; motion: Motion; pos: THREE.Vector3; rot: THREE.Euler; scl: THREE.Vector3 }
+
+const DEG = Math.PI / 180;
+
+function primGeometry(p: Exclude<Prim, { type: 'group' }>): THREE.BufferGeometry {
+  switch (p.type) {
+    case 'box': return p.round ? new RoundedBoxGeometry(p.size[0], p.size[1], p.size[2], 3, p.round) : new THREE.BoxGeometry(...p.size);
+    case 'cyl': return new THREE.CylinderGeometry(p.r2 ?? p.r, p.r, p.h, p.seg ?? 40, 1, !!p.open);
+    case 'torus': return new THREE.TorusGeometry(p.r, p.tube, 14, 64, (p.arc ?? 360) * DEG);
+    case 'sphere': {
+      const g = p.cap ? new THREE.SphereGeometry(p.r, 48, 32, 0, Math.PI * 2, p.cap[0] * DEG, p.cap[1] * DEG) : new THREE.SphereGeometry(p.r, 32, 20);
+      if (p.scale) g.scale(...p.scale);
+      return g;
+    }
+    case 'disc': return new THREE.RingGeometry(p.inner ?? 0, p.r, 64);
+    case 'tube': {
+      const curve = new THREE.CatmullRomCurve3(p.pts.map((v) => new THREE.Vector3(...v)), !!p.closed, 'catmullrom', 0.3);
+      return new THREE.TubeGeometry(curve, p.pts.length * 16, p.r, 14, !!p.closed);
+    }
+  }
+}
+
+function buildPrim(p: Prim, fallback: Exclude<Prim['mat'], undefined>, movers: Mover[]): THREE.Object3D {
+  const mat = p.mat ?? fallback;
+  const obj = p.type === 'group'
+    ? new THREE.Group().add(...p.children.map((c) => buildPrim(c, mat, movers)))
+    : new THREE.Mesh(primGeometry(p), finish(mat === 'tissue' ? 'aluminum' : mat));
+  if (p.type === 'disc' || (p.type === 'sphere' && p.cap) || (p.type === 'cyl' && p.open)) ((obj as THREE.Mesh).material as THREE.Material).side = THREE.DoubleSide;
+  if (p.at) obj.position.set(...p.at);
+  if (p.rot) obj.rotation.set(p.rot[0] * DEG, p.rot[1] * DEG, p.rot[2] * DEG);
+  if (p.motion) movers.push({ obj, motion: p.motion, pos: obj.position.clone(), rot: obj.rotation.clone(), scl: obj.scale.clone() });
+  return obj;
+}
+
+/** Build any part as an Object3D positioned at its centre. Collects moving pieces into `movers`. */
+export function buildPart(part: Part, subject: Subject, movers: Mover[]): THREE.Object3D {
+  let obj: THREE.Object3D;
+  if (part.shape.kind === 'assembly') {
+    obj = new THREE.Group().add(...part.shape.prims.map((p) => buildPrim(p, part.mat ?? 'aluminum', movers)));
+  } else {
+    obj = new THREE.Mesh(buildGeometry(part.shape, part.center), tissueMaterial(subject.look.base, part.color, subject.look.tint, subject.look.sulcusDarken));
+  }
+  obj.position.set(...part.center);
+  obj.userData.part = part;
+  const sphere = new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere());
+  obj.userData.radius = sphere.radius;
+  obj.userData.offset = sphere.center.sub(obj.position); // bounding centre relative to the part's centre
+  return obj;
+}
+
+/** Pose every mover for phase angle θ (radians). */
+export function applyMotion(movers: Mover[], theta: number): void {
+  for (const m of movers) {
+    const { spin, strokes, swing, pulse } = m.motion;
+    m.obj.position.copy(m.pos);
+    m.obj.rotation.copy(m.rot);
+    m.obj.scale.copy(m.scl);
+    if (pulse) {
+      const k = 1 + pulse.amp * Math.cos(pulse.rate * theta + pulse.phase);
+      if (pulse.axis) m.obj.scale[pulse.axis] *= k; else m.obj.scale.multiplyScalar(k);
+    }
+    if (spin) m.obj.rotation[spin.axis] += spin.rate * theta;
+    for (const s of strokes ?? []) m.obj.position[s.axis] += s.amp * Math.cos(s.rate * theta + s.phase);
+    if (swing) m.obj.rotation[swing.axis] += swing.amp * Math.cos(swing.rate * theta + swing.phase);
+  }
 }

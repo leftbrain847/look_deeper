@@ -23,10 +23,13 @@ const cortex: Part[] = Object.entries(LOBES).flatMap(([key, l]) =>
 export const brain: Subject = {
   id: 'brain',
   title: 'The Brain',
+  tagline: 'Lobes, cerebellum and brainstem',
   blurb: 'Pull it apart, then tap a part to learn what it does.',
   origin: [0, 0, 0],
   explode: { min: 0, max: 8 },
-  look: { base: '#e9b9b1', tint: 0.26, sulcusDarken: 0.45 },
+  look: { base: '#e9b9b1', tint: 0.26, sulcusDarken: 0.45, opacity: 0.92 },
+  view: { dir: [1, 0.3, 0.2] },
+  credit: 'Cortex: FreeSurfer fsaverage5 surface (Fischl et al., 1999), lobes approximated. Cerebellum and brainstem generated.',
   parts: [
     ...cortex,
     { id: 'cerebellum', name: 'Cerebellum', center: [0, -1.72, -1.85], shape: { kind: 'folia', size: [1.95, 0.88, 1.0], ridges: 70 }, color: '#c9b8ff',

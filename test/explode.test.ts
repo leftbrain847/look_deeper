@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { explodeDistance, explodedCenter } from '../src/explode';
 import { SUBJECTS } from '../src/subjects';
 
-const brain = SUBJECTS[0]!;
+const brain = SUBJECTS.find((s) => s.id === 'brain')!;
 const dist = (a: number[], b: number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
 
 describe('explode', () => {
