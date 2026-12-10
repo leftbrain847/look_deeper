@@ -1,0 +1,9 @@
+{
+  "seconds": 6,
+  "selector": "#app",
+  "steps": [
+    { "wait": 800 },
+    { "start": true },
+    { "wait": 300 }
+  ]
+}
