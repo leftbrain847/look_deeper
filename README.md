@@ -34,3 +34,10 @@ Every app shares one free Cloudflare pool per day (resets 00:00 UTC). This app's
 The cortex comes from FreeSurfer's fsaverage5 pial and white surfaces (Fischl et al., 1999), as shipped in the
 nilearn package. `tools/build_brain_mesh.py` splits it into lobes with landmark planes (a teaching approximation,
 not an atlas parcellation) and writes `src/subjects/brain_mesh.ts`. The cerebellum and brainstem are generated.
+
+## Heart data
+
+Heart anatomy comes from BodyParts3D, (c) The Database Center for Life Science, licensed under CC BY 4.0
+(https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html). `tools/build_heart_mesh.py` crops, decimates and splits
+the heart wall into chambers with two planes (approximate). Every other subject except the brain cortex is original
+generated geometry.

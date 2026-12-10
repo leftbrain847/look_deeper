@@ -1,6 +1,9 @@
 /** Geometry builders for each part shape. Kept separate so they can move into 3D_engine as-is. */
 import * as THREE from 'three';
 import { BRAIN_MESH, MESH_QUANT } from '../subjects/brain_mesh';
+import { HEART_MESH } from '../subjects/heart_mesh';
+
+const MESHES = { ...BRAIN_MESH, ...HEART_MESH };
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { Motion, Part, Prim, Shape, Subject, Vec3 } from '../subjects/types';
 import { finish } from './materials';
@@ -16,7 +19,7 @@ export function buildGeometry(shape: Exclude<Shape, { kind: 'assembly' }>, cente
 
 function buildRaw(shape: Exclude<Shape, { kind: 'assembly' }>, center: Vec3): THREE.BufferGeometry {
   if (shape.kind === 'mesh') {
-    const m = BRAIN_MESH[shape.key]!;
+    const m = MESHES[shape.key]!;
     const q = new Int16Array(b64(m.pos).buffer);
     const pos = new Float32Array(q.length);
     for (let i = 0; i < q.length; i += 3) for (let k = 0; k < 3; k++) pos[i + k] = q[i + k]! / MESH_QUANT - center[k]!;
