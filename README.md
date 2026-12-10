@@ -28,3 +28,9 @@ Every app shares one free Cloudflare pool per day (resets 00:00 UTC). This app's
 
 - **Solo:** about 2 requests per ranked play, plus a few per run.
 - **Turn-based:** 1 request to join, plus 1 request per 20 moves. The room sleeps between moves and costs nothing while idle.
+
+## Brain data
+
+The cortex comes from FreeSurfer's fsaverage5 pial and white surfaces (Fischl et al., 1999), as shipped in the
+nilearn package. `tools/build_brain_mesh.py` splits it into lobes with landmark planes (a teaching approximation,
+not an atlas parcellation) and writes `src/subjects/brain_mesh.ts`. The cerebellum and brainstem are generated.
