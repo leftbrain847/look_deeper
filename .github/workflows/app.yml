@@ -135,7 +135,7 @@ jobs:
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.example.apps.lookdeeper
+          packageName: com.example.apps.look_deeper
           releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
           track: internal
           status: completed
