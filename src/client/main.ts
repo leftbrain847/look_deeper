@@ -9,7 +9,32 @@ import { SUBJECTS, type Part, type Subject } from '../subjects';
 import { showBuildStamp } from './build_stamp';
 import { el } from './ui';
 
-const VIEW = { fov: 40, distance: 26, opacity: 0.5, pickedOpacity: 0.85, ease: 0.15, tapSlopPx: 6 };
+const VIEW = { fov: 40, nearDistance: 21, perInch: 2.1, opacity: 0.86, pickedOpacity: 0.95, dimOpacity: 0.12, ease: 0.15, tapSlopPx: 6 };
+/** Surface look: brain-tissue pink with a light tint of each part's colour, and folds (gyri) pressed into it. */
+const TISSUE = { base: '#e7b3ae', tint: 0.22, foldDepth: 0.13, foldScale: 6.5, segments: [112, 80] as const };
+
+/** Ridged sum of waves in 3D: cheap, deterministic stand-in for brain folds. */
+const FOLD_DIRS = [[0.8, 0.3, 0.5], [-0.4, 0.9, 0.2], [0.3, -0.5, 0.8], [0.6, 0.6, -0.5], [-0.7, 0.2, 0.7], [0.1, 0.8, -0.6]];
+function fold(x: number, y: number, z: number): number {
+  let v = 0;
+  FOLD_DIRS.forEach(([a, b, c], i) => {
+    const f = TISSUE.foldScale * (1 + i * 0.37);
+    v += 1 - Math.abs(Math.sin(f * (a! * x + b! * y + c! * z) + i * 1.7 + Math.sin(f * 0.5 * (b! * x - c! * z))));
+  });
+  return v / FOLD_DIRS.length;
+}
+
+function foldedGeometry(seed: number): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, TISSUE.segments[0], TISSUE.segments[1]);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const k = 1 - TISSUE.foldDepth + TISSUE.foldDepth * fold(x + seed, y - seed * 0.5, z + seed * 0.3);
+    pos.setXYZ(i, x * k, y * k, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
 function mount(subject: Subject): void {
   const app = document.getElementById('app')!;
@@ -20,7 +45,7 @@ function mount(subject: Subject): void {
   slider.setAttribute('aria-label', 'Pull apart');
   const sliderLabel = el('span', { className: 'muted', text: 'Together' });
   const card = el('section', { className: 'card hidden' });
-  app.replaceChildren(el('header', {}, [title, blurb]), stage, el('div', { className: 'controls' }, [el('span', { text: 'Pull apart' }), slider, sliderLabel]), card);
+  app.replaceChildren(el('header', {}, [title, blurb]), el('div', { className: 'controls' }, [el('span', { text: 'Pull apart' }), slider, sliderLabel]), stage, card);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
@@ -28,18 +53,19 @@ function mount(subject: Subject): void {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(VIEW.fov, 1, 0.1, 200);
   camera.position.set(20, 12, 30);
-  scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+  scene.add(new THREE.HemisphereLight(0xfff4ee, 0x3a2a30, 1.2));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(5, 10, 8);
   scene.add(sun);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.enablePan = false;
+  controls.enableZoom = false;
 
-  const geo = new THREE.SphereGeometry(1, 40, 28);
-  const meshes = subject.parts.map((p) => {
-    const mat = new THREE.MeshStandardMaterial({ color: p.color, transparent: true, opacity: VIEW.opacity, roughness: 0.35, depthWrite: false });
-    const m = new THREE.Mesh(geo, mat);
+  const meshes = subject.parts.map((p, i) => {
+    const color = new THREE.Color(TISSUE.base).lerp(new THREE.Color(p.color), TISSUE.tint);
+    const mat = new THREE.MeshStandardMaterial({ color, transparent: true, opacity: VIEW.opacity, roughness: 0.6, metalness: 0, flatShading: false, depthWrite: false });
+    const m = new THREE.Mesh(foldedGeometry(i * 1.37), mat);
     m.scale.set(...p.size);
     m.position.set(...p.center);
     m.userData.part = p;
@@ -62,7 +88,7 @@ function mount(subject: Subject): void {
   };
   const select = (m: THREE.Mesh | null) => {
     picked = m;
-    for (const x of meshes) (x.material as THREE.MeshStandardMaterial).opacity = !m ? VIEW.opacity : x === m ? VIEW.pickedOpacity : 0.15;
+    for (const x of meshes) (x.material as THREE.MeshStandardMaterial).opacity = !m ? VIEW.opacity : x === m ? VIEW.pickedOpacity : VIEW.dimOpacity;
     showPart(m ? (m.userData.part as Part) : null);
   };
 
@@ -90,6 +116,7 @@ function mount(subject: Subject): void {
     shown += (target - shown) * VIEW.ease;
     for (const m of meshes) m.position.set(...explodedCenter(subject, m.userData.part as Part, shown));
     controls.target.set(0, 0, 0);
+    camera.position.setLength(VIEW.nearDistance + shown * VIEW.perInch); // frame the parts as they spread
     controls.update();
     renderer.render(scene, camera);
   });

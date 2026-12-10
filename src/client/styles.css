@@ -7,7 +7,8 @@ header h1 { margin: 0; font-size: 1.4rem; }
 .stage { flex: 1; min-height: 240px; position: relative; touch-action: none; }
 .stage canvas { width: 100%; height: 100%; display: block; }
 .controls { display: flex; align-items: center; gap: 10px; }
-.controls input { flex: 1; accent-color: var(--accent); }
+.controls { min-height: 44px; }
+.controls input { flex: 1; height: 44px; accent-color: var(--accent); touch-action: pan-x; }
 .card { background: var(--card); border-radius: 14px; padding: 12px 14px; max-height: 38dvh; overflow-y: auto; }
 .card.hidden { display: none; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
