@@ -2,7 +2,7 @@
 theme: "learning"     # one of the index's config.themes
 tags: [3d, visualization, mobile]
 what: "3D visual learning app: pull a translucent model apart and tap any part to learn what it does (brain first)"
-next: "Move the explode/pick/translucent pieces into 3D_engine and add a second subject"
+next: "Move shapes.ts + explode/pick into 3D_engine; add a second subject (heart?)"
 active: true
 public: true          # informational; each sprint day's snapshot decides publishing
-settings_done: false  # J sets the repo settings listed in CLAUDE.md, then this flips to true
+settings_done: true   # J sets the repo settings listed in CLAUDE.md, then this flips to true
